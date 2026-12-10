@@ -47,7 +47,7 @@ router.post("/", protect, adminOnly, async (req, res) => {
 
     res.status(201).json(quiz);
   } catch (err) {
-    console.error("CREATE QUIZ ERROR:", err);
+    console.log(err)
     res.status(500).json({ message: "Server error", error: err.message });
   }
 });

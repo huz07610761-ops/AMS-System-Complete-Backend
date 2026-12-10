@@ -12,6 +12,7 @@ const courseRoutes = require("./routes/courses");
 const publicRoutes = require("./routes/public");
 const quizRoutes = require("./routes/quizzes");
 const assignments =  require('./routes/assignments')
+const teacher = require("./routes/teachers")
 
 const app = express();
 
@@ -26,6 +27,7 @@ app.use("/api/courses", courseRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api/quizzes", quizRoutes);
 app.use("/api/assignments", assignments);
+app.use("/api/teachers/",teacher)
 
 app.get("/", (req, res) => {
   res.send("Smart QR Student Portal API is running");

@@ -28,7 +28,7 @@ function getStudentSlot(student) {
 }
 
 // ===============================
-// Decide Present / Late / Absent based on Timing
+// Decide Present / Late based on Timing
 // ===============================
 
 function decideStatus(student, courseDoc) {
@@ -201,48 +201,43 @@ router.get("/report", protect, adminOnly, async (req, res) => {
 
 
 // ===============================
-// 5. AUTO MARK ABSENT (Shift & Timing Based)
+// 5. AUTO MARK ABSENT
 // ===============================
 
 router.post("/mark-absent", protect, adminOnly, async (req, res) => {
   try {
     const date = req.body.date || todayString();
-    const now = new Date();
-    const currentTimeStr = now.toTimeString().split(" ")[0]; // HH:MM:SS
+    const now = new Date()
+    const currentTimeStr = now.toLocaleTimeString();
+    
+    
 
     const students = await Student.find({ isActive: true }).populate("course");
     let absentCount = 0;
 
     for (const student of students) {
-      // Check if attendance record already exists for today
       const existingAttendance = await Attendance.findOne({
         student: student._id,
         date,
       });
-
-      if (existingAttendance) {
-        continue; // Agar pehle se present, late ya leave hai, toh chhor dein
-      }
-
-      // Check student's shift timing
-      const slot = getStudentSlot(student);
       
+      if (existingAttendance) continue;
+
+      const slot = getStudentSlot(student);
       let shouldMarkAbsent = false;
 
       if (slot && slot.endTime) {
-        // Agar current time shift ke endTime se aage nikal gaya hai, toh absent lagayen
         if (date < todayString() || currentTimeStr > slot.endTime) {
           shouldMarkAbsent = true;
         }
       } else {
-        // Fallback: Agar timing match nahi hui aur sham ke 6 baj gaye hain to absent lagayen
         if (date < todayString() || now.getHours() >= 18) {
           shouldMarkAbsent = true;
         }
       }
 
       if (shouldMarkAbsent) {
-        await Attendance.create({
+       await Attendance.create({
           student: student._id,
           date,
           time: timeString(),
@@ -251,7 +246,6 @@ router.post("/mark-absent", protect, adminOnly, async (req, res) => {
         absentCount++;
       }
     }
-
     res.json({
       message: "Absent attendance processed successfully based on shifts",
       date,
@@ -259,6 +253,7 @@ router.post("/mark-absent", protect, adminOnly, async (req, res) => {
     });
 
   } catch (err) {
+    console.log(err)
     if (err.code === 11000) {
       return res.status(200).json({ message: "Attendance already processed" });
     }
@@ -270,7 +265,7 @@ router.post("/mark-absent", protect, adminOnly, async (req, res) => {
 
 
 // ===============================
-// 6. ADMIN: MARK LEAVE (Chutti Setup)
+// 6. ADMIN: MARK LEAVE
 // ===============================
 
 router.post("/leave", protect, adminOnly, async (req, res) => {
@@ -287,19 +282,16 @@ router.post("/leave", protect, adminOnly, async (req, res) => {
       return res.status(404).json({ message: "Student not found" });
     }
 
-    // Check if attendance already exists
     let attendance = await Attendance.findOne({
       student: studentId,
       date: targetDate,
     });
 
     if (attendance) {
-      // Update status to leave
       attendance.status = "leave";
       attendance.time = "00:00:00";
       await attendance.save();
     } else {
-      // Create new leave record
       attendance = await Attendance.create({
         student: studentId,
         date: targetDate,
@@ -373,6 +365,62 @@ router.get("/insights", protect, adminOnly, async (req, res) => {
       insights,
     });
 
+  } catch (err) {
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+});
+
+
+// ===============================
+// 8. FILTERED ATTENDANCE LIST (Month & Batch)
+// ===============================
+
+router.get("/", protect, adminOnly, async (req, res) => {
+  try {
+    const { month, batch } = req.query;
+    let query = {};
+    
+    if (batch) {
+      query.batch = batch;
+    }
+    
+    if (month) {
+      query.date = { $regex: `^${month}` };
+    }
+
+    const records = await Attendance.find(query).populate("student");
+    res.json(records);
+  } catch (err) {
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+});
+
+
+// ===============================
+// 9. BULK MARK ATTENDANCE
+// ===============================
+
+router.post("/mark", protect, adminOnly, async (req, res) => {
+  try {
+    const { records } = req.body;
+    
+    if (!records || !Array.isArray(records)) {
+      return res.status(400).json({ message: "Invalid attendance data" });
+    }
+
+    for (let rec of records) {
+      await Attendance.findOneAndUpdate(
+        { student: rec.student, date: rec.date },
+        { 
+          status: rec.status,
+          time: timeString(),
+          scannedBy: req.user.id
+        },
+        { upsert: true, new: true }
+      );
+    }
+
+    res.json({ message: "Attendance marked successfully!" });
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
   }

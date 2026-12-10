@@ -37,7 +37,7 @@ router.post("/student/login", async (req, res) => {
   try {
     const { email, password } = req.body;
     const student = await Student.findOne({ email: email?.toLowerCase() }).populate("course");
-
+    
     if (!student) return res.status(401).json({ message: "Invalid email or password" });
     if (!student.isActive) return res.status(403).json({ message: "Account is deactivated" });
 
@@ -54,6 +54,7 @@ router.post("/student/login", async (req, res) => {
         rollNumber: student.rollNumber,
         course: student.course,
         qrImage: student.qrImage,
+        batch:student.batch,
         feeStatus: student.feeStatus,
         role: "student",
       },

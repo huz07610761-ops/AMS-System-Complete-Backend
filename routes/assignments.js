@@ -3,15 +3,31 @@ const Assignment = require("../models/Assignment");
 const Submission = require("../models/Submission");
 
 // Admin: Create Assignment
-router.post("/", async (req, res) => {
+router.post("/", async (postReq, res) => {
   try {
-    const assignment = new Assignment(req.body);
-    await assignment.save();
-    res.status(201).json({ message: "Assignment created successfully", assignment });
+    const { title, description, dueDate, deadline, batch } = postReq.body;
+
+    // Validation check
+    if (!title || !batch || (!dueDate && !deadline)) {
+      return res.status(400).json({ message: "Title, batch, and deadline/dueDate are required fields." });
+    }
+
+    const newAssignment = new Assignment({
+      title,
+      description,
+      deadline: deadline || dueDate, // Mapping dueDate to schema's deadline field
+      batch,
+    });
+
+    await newAssignment.save();
+    res.status(201).json({ message: "Assignment created successfully!", assignment: newAssignment });
   } catch (err) {
-    res.status(500).json({ message: "Failed to create assignment" });
+    console.error("Assignment Creation Error:", err);
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 });
+
+
 
 // Admin: Update Submission Status (Approve / Reject)
 // NOTE: Isay hamesha specific routes (jaise /:id) ke upar rakhein
@@ -48,10 +64,10 @@ router.put("/:id", async (req, res) => {
 // Get All Assignments (For Admin & Students)
 router.get("/", async (req, res) => {
   try {
-    const assignments = await Assignment.find().populate("course", "name");
+    const assignments = await Assignment.find().sort({ createdAt: -1 });
     res.json(assignments);
   } catch (err) {
-    res.status(500).json({ message: "Failed to fetch assignments" });
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 });
 
@@ -68,7 +84,7 @@ router.get("/:id/submissions", async (req, res) => {
 // Student: Submit or Update Assignment
 router.post("/:id/submit", async (req, res) => {
   try {
-    const { studentId, link, description, image } = req.body;
+    const { studentId, link, description, image,batch } = req.body;
     const assignment = await Assignment.findById(req.params.id);
 
     if (!assignment) return res.status(404).json({ message: "Assignment not found" });
@@ -95,6 +111,7 @@ router.post("/:id/submit", async (req, res) => {
         link,
         description,
         image,
+        batch,
       });
       await submission.save();
     }

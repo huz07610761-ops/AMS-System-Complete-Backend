@@ -35,4 +35,14 @@ function studentOnly(req, res, next) {
   return res.status(403).json({ message: "Access denied: students only" });
 }
 
-module.exports = { protect, adminOnly, studentOnly };
+function teacherOnly(req, res, next) {
+  if (req.user && req.user.role === "teacher") {
+    return next();
+  }
+
+  return res.status(403).json({
+    message: "Access denied: teachers only",
+  });
+}
+
+module.exports = { protect, adminOnly, studentOnly,teacherOnly };

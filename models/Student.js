@@ -1,53 +1,64 @@
+
 const mongoose = require("mongoose");
 
 const studentSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true, lowercase: true },
-    password: { type: String, required: true },
-    rollNumber: { type: String, required: true, unique: true },
-    phone: { type: String, default: "" },
-    timing: { type: String, default: "" },
-    address: { type: String, default: "" },
-
-    // sparse: true so multiple students can have an empty NIC without
-    // triggering a duplicate-key error on the unique index.
-    nic: { type: String, unique: true, sparse: true },
-
-    // Base64 data-URL of the student's uploaded photo (used on the ID card)
-    photo: { type: String, default: "" },
-
-    course: { type: mongoose.Schema.Types.ObjectId, ref: "Course" },
-
-    // Unique code embedded inside the QR image. Never guessable (uuid).
-    qrCode: { type: String, required: true, unique: true },
-
-    // Base64 data-URL of the generated QR image
-    qrImage: { type: String },
-
-    // Current general status (fallback)
-    feeStatus: {
+    name: {
       type: String,
-      enum: ["paid", "pending", "overdue"],
-      default: "pending",
+      required: true,
+      trim: true,
     },
 
-    // NEW: Monthly Fee History Tracking (Har mahine ka alag record)
-    feeHistory: [
-      {
-        month: { type: String, required: true }, // Format: "YYYY-MM" (e.g. "2026-10")
-        status: {
-          type: String,
-          enum: ["paid", "pending", "overdue"],
-          default: "pending",
-        },
-        paidDate: { type: Date },
-      },
-    ],
+    rollNo: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
 
-    isActive: { type: Boolean, default: true },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      sparse: true,
+    },
+
+    phone: {
+      type: String,
+      trim: true,
+    },
+
+    address: {
+      type: String,
+      trim: true,
+    },
+
+    course: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Course",
+    },
+
+    shift: {
+      type: String,
+      trim: true,
+    },
+
+    teacher: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Teacher",
+    },
+
+    status: {
+      type: String,
+      enum: ["active", "inactive"],
+      default: "active",
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
-module.exports = mongoose.model("Student", studentSchema);
+module.exports =
+  mongoose.models.Student ||
+  mongoose.model("Student", studentSchema);
